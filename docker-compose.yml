@@ -1,0 +1,30 @@
+version: "3.8"
+services:
+  app:
+    build: .
+    container_name: time_capsule
+    volumes:
+      - .:/home/abhishek
+    stdin_open: true
+    tty: true
+    ports:
+      - "3000:3000" # backend / rails / node
+      - "5173:5173" # frontend (vite/react)
+      - "6379:6379" # for redis 
+    environment:
+      - TZ=Asia/Kolkata  
+    # depends_on:
+    #   - redis
+    #   - db
+
+  # redis:
+  #   image: redis:7
+  #   container_name: redis_dev
+  #   ports:
+  #     - "6379:6379" # optional (debug ke liye)
+
+  # db:
+  #   image: mongo:7
+  #   container_name: mongo_dev
+  #   ports:
+  #     - "27017:27017" # optional (Mongo Compass ke liye)

@@ -1,0 +1,17 @@
+node_modules/
+backend/node_modules/
+frontend/node_modules/
+
+.env
+backend/.env
+frontend/.env
+.gitconfig
+.credentials
+
+*.log
+
+dist/
+build/
+
+.npm/
+npm-debug.log*v
