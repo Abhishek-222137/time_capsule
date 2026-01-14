@@ -15,3 +15,9 @@ build/
 
 .npm/
 npm-debug.log*v
+
+.git-credentials
+.bash_history
+.lesshst
+.rediscli_history
+dump.rdb
