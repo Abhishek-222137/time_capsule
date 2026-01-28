@@ -16,8 +16,10 @@ build/
 .npm/
 npm-debug.log*v
 
+.cache/
 .git-credentials
 .bash_history
 .lesshst
 .rediscli_history
 dump.rdb
+project1/

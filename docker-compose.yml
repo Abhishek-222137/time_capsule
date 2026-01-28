@@ -5,14 +5,16 @@ services:
     container_name: time_capsule
     volumes:
       - .:/home/abhishek
+      - C:/Users/abhis/Desktop:/scan_data
     stdin_open: true
     tty: true
     ports:
       - "3000:3000" # backend / rails / node
       - "5173:5173" # frontend (vite/react)
       - "6379:6379" # for redis 
-    environment:
-      - TZ=Asia/Kolkata  
+      - "5555:5555" #for Database GUI
+    # environment:
+    #   - TZ=Asia/Kolkata  
     # depends_on:
     #   - redis
     #   - db

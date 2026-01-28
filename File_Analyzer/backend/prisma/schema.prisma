@@ -1,0 +1,191 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url = env("DATABASE_URL")
+}
+
+//SQLite doesn't support native Enums, but Prisma simulates them.
+
+enum SessionStatus {
+  scanning
+  analyzing
+  completed
+  failed
+  deleted
+}
+
+enum SourceType {
+  local
+  gdrive
+}
+
+enum FileCategory {
+  folder
+  document
+  image
+  video
+  code
+  archive
+  system
+  other
+}
+
+model ScanSession {
+  id                 String        @id @default(uuid())
+  sources            String        // "local,gdrive"
+  scanName           String 
+  localRootPaths     String?       // JSON array
+  driveRootFolderIds String?       // JSON array
+
+  status             SessionStatus @default(scanning)
+  scanType           String        @default("full") // full | incremental
+
+  totalFiles         Int           @default(0)
+  totalSize          BigInt        @default(0)
+
+  startTime          DateTime      @default(now())
+  endTime            DateTime?
+
+  updatedAt          DateTime       @default(now()) @updatedAt
+
+  files              FileMeta[]
+  duplicateGroups    DuplicateGroup[]
+  namingAnomalies    NamingAnomaly[]
+  inefficiencyGroups InefficiencyGroup[]
+}
+
+model ExternalAccount {
+  id              String   @id @default(uuid())
+  provider        String   @default("google_drive")
+  userEmail       String
+  accessToken     String   // Encrypted
+  refreshToken    String   // Encrypted
+  scope           String
+  lastChangeToken String?
+  lastSyncedAt    DateTime?
+  connectedAt     DateTime @default(now())
+  status          String   @default("active") // active | revoked
+}
+
+model FileMeta {
+  id                String        @id @default(uuid())
+  scanSessionId     String
+  session           ScanSession  @relation(fields: [scanSessionId], references: [id], onDelete: Cascade)
+
+  sourceType        SourceType
+  absolutePath      String?       // local only
+  externalFileId    String?       // gdrive only
+  externalParentId  String?
+  parentId          String?
+
+  fileName          String
+  extension         String?
+  size              BigInt
+
+  createdAt         DateTime
+  modifiedAt        DateTime
+  accessedAt        DateTime?
+  updatedAt         DateTime      @default(now()) @updatedAt
+
+  fileType          String?  @default("document")
+  mimeType          String?  
+  isFolder          Boolean       @default(false)
+  hidden            Boolean       @default(false)
+  isIgnored         Boolean       @default(false)
+  cloudVersionCount Int             @default(1)
+
+  hashes             FileHash[]
+  tags               String?
+  recommendations    Recommendation[]
+
+  @@index([fileName])
+  @@index([size])
+  @@unique([absolutePath, scanSessionId])
+}
+
+model DeletedRecord {
+  id            String   @id @default(uuid())
+  fileId        String   // Delete hui file ki purani ID
+  scanSessionId String   // Taaki hum session-wise query kar sakein
+  deletedAt     DateTime @default(now())
+
+  @@index([scanSessionId])
+  @@index([deletedAt])
+}
+
+model FileHash {
+  id          String   @id @default(uuid())
+  fileMetaId  String
+  file        FileMeta @relation(fields: [fileMetaId], references: [id], onDelete: Cascade)
+  sourceType  SourceType
+  hashType    String   // exact | near_field
+  algorithm   String   // sha256 | phash |simhash
+  value       String
+  computedAt  DateTime @default(now())
+
+  @@index([value]) // Fast lookup for duplicates
+  @@index([fileMetaId])
+  @@unique([fileMetaId,hashType])
+}
+
+model DuplicateGroup {
+  id                  String   @id @default(uuid())
+  scanSessionId       String
+  session             ScanSession @relation(fields: [scanSessionId], references: [id])
+  duplicateType       String   // exact | near
+  contentType         String   // image | document | video
+  fileIds             String   // Stored as JSON stringified array of IDs
+  crossSource         Boolean  @default(false)
+  similarityScore     Float?   // For near duplicates
+  potentialSaving     BigInt   @default(0)
+  recommendedKeepFileId String?
+}
+
+model NamingAnomaly {
+  id               String   @id @default(uuid())
+  scanSessionId    String
+  session          ScanSession @relation(fields: [scanSessionId], references: [id], onDelete: Cascade)
+  
+  baseName         String   
+  // SQLite Enums support nahi karta, isliye String use karenge
+  anomalyType      String   // "inconsistent_versioning", "redundant_copies", etc.
+  severity         String   // "low", "medium", "high"
+  
+  // Hum file IDs ko stringified JSON array bana kar store karenge
+  fileIds          String   // Storage: '["id1", "id2"]'
+  
+  suggestedPattern String?  
+  
+  createdAt        DateTime @default(now())
+
+  @@index([scanSessionId])
+  @@index([baseName])
+}
+
+model InefficiencyGroup {
+  id              String   @id @default(uuid())
+  scanSessionId   String
+  session         ScanSession @relation(fields: [scanSessionId], references: [id], onDelete: Cascade)
+  baseFileName    String?
+  patternType     String   // unused_large_files | modified_not_opened | cloned_too_often
+  reason          String
+  fileIds         String   
+  
+  createdAt       DateTime @default(now())
+
+  @@unique([scanSessionId, patternType])
+}
+
+
+model Recommendation {
+  id                   String   @id @default(uuid())
+  fileMetaId           String
+  file                 FileMeta @relation(fields: [fileMetaId], references: [id], onDelete: Cascade)
+  actionType           String   // delete | move | archive | rename
+  riskLevel            String   // low | medium | high
+  requiresConfirmation Boolean  @default(true)
+  reason               String?
+}
